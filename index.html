@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Card Grid Game with Scoring & Discard</title>
+
+  <!-- Link to your manifest file -->
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    body {
+      font-family: sans-serif;
+      text-align: center;
+      background-color: #f5f5f5;
+      padding: 30px;
+    }
+    h1 {
+      margin-bottom: 10px;
+    }
+    #card {
+      font-size: 2em;
+      margin: 20px;
+      padding: 10px 20px;
+      border: 2px solid #333;
+      background-color: #fff;
+      display: inline-block;
+      border-radius: 10px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(6, 80px);
+      grid-template-rows: repeat(6, 80px);
+      gap: 10px;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+    .cell {
+      background-color: #fff;
+      border: 2px solid #999;
+      border-radius: 8px;
+      font-size: 1.5em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .cell.filled {
+      background-color: #ddd;
+      cursor: default;
+    }
+    .score-cell {
+      background-color: #eef;
+      font-weight: bold;
+      cursor: default;
+    }
+    #discard-area {
+      margin-top: 20px;
+    }
+    #discard-btn {
+      padding: 8px 16px;
+      font-size: 1em;
+      background-color: #d9534f;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    #discard-btn:disabled {
+      background-color: #aaa;
+      cursor: not-allowed;
+    }
+    #discarded-card {
+      margin-top: 10px;
+      font-size: 1.2em;
+    }
+    #reset {
+      margin-top: 20px;
+      padding: 10px 20px;
+      font-size: 1em;
+      background-color: #0078D4;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    #reset:hover {
+      background-color: #005a9e;
+    }
+  </style>
+</head>
+<body>
+  <h1>🃏 Card Grid Game</h1>
+  <div id="card">Click a cell to begin</div>
+  <div class="grid" id="grid"></div>
+
+  <div id="discard-area">
+    <button id="discard-btn">🗑️ Discard Card</button>
+    <div id="discarded-card"></div>
+  </div>
+
+  <button id="reset">🔁 Reset Game</button>
+
+  <script>
+    let deck = [];
+    let currentCard = null;
+    let placedCount = 0;
+    let discardUsed = false;
+
+    function initDeck() {
+      const suits = ['♠️', '♥️', '♦️', '♣️'];
+      const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10'];
+      deck = [];
+      suits.forEach(suit => {
+        ranks.forEach(rank => {
+          deck.push(`${rank}${suit}`);
+        });
+      });
+    }
+
+    function rankToValue(rank) {
+      return rank === 'A' ? 1 : parseInt(rank);
+    }
+
+    function drawCard() {
+      if (deck.length === 0) {
+        currentCard = null;
+        document.getElementById('card').textContent = '🛑 Deck is empty';
+        return;
+      }
+      const index = Math.floor(Math.random() * deck.length);
+      currentCard = deck.splice(index, 1)[0];
+      document.getElementById('card').textContent = `Next card: ${currentCard}`;
+    }
+
+    function createGrid() {
+      const grid = document.getElementById('grid');
+      grid.innerHTML = '';
+      for (let row = 0; row < 6; row++) {
+        for (let col = 0; col < 6; col++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          cell.dataset.row = row;
+          cell.dataset.col = col;
+
+          if (row < 5 && col < 5) {
+            cell.addEventListener('click', () => {
+              if (!cell.classList.contains('filled') && currentCard) {
+                cell.textContent = currentCard;
+                cell.classList.add('filled');
+                placedCount++;
+                if (placedCount === 25) {
+                  document.getElementById('card').textContent = '✅ Grid complete';
+                  calculateScores();
+                } else {
+                  drawCard();
+                }
+              }
+            });
+          } else {
+            cell.classList.add('score-cell');
+          }
+
+          grid.appendChild(cell);
+        }
+      }
+    }
+
+    function calculateScores() {
+      const grid = document.getElementById('grid');
+      const cells = grid.querySelectorAll('.cell');
+      const matrix = Array.from({ length: 5 }, () => Array(5).fill(null));
+
+      cells.forEach(cell => {
+        const row = parseInt(cell.dataset.row);
+        const col = parseInt(cell.dataset.col);
+        if (row < 5 && col < 5) {
+          const rank = cell.textContent.slice(0, -1);
+          matrix[row][col] = rankToValue(rank);
+        }
+      });
+
+      function scoreLine(line) {
+        let score = 0;
+        let seq = [];
+
+        for (let i = 0; i < line.length; i++) {
+          if (seq.length === 0 || line[i] === seq[seq.length - 1] + 1) {
+            seq.push(line[i]);
+          } else {
+            if (seq.length >= 3) score += seq.reduce((a, b) => a + b, 0);
+            seq = [line[i]];
+          }
+        }
+        if (seq.length >= 3) score += seq.reduce((a, b) => a + b, 0);
+        return score;
+      }
+
+      let total = 0;
+
+      for (let r = 0; r < 5; r++) {
+        const rowScore = scoreLine(matrix[r]);
+        total += rowScore;
+        const scoreCell = document.querySelector(`.cell[data-row="${r}"][data-col="5"]`);
+        scoreCell.textContent = rowScore;
+      }
+
+      for (let c = 0; c < 5; c++) {
+        const col = matrix.map(row => row[c]);
+        const colScore = scoreLine(col);
+        total += colScore;
+        const scoreCell = document.querySelector(`.cell[data-row="5"][data-col="${c}"]`);
+        scoreCell.textContent = colScore;
+      }
+
+      const totalCell = document.querySelector(`.cell[data-row="5"][data-col="5"]`);
+      totalCell.textContent = `🧮 ${total}`;
+    }
+
+    document.getElementById('discard-btn').addEventListener('click', () => {
+      if (!discardUsed && currentCard) {
+        document.getElementById('discarded-card').textContent = `Discarded: ${currentCard}`;
+        discardUsed = true;
+        document.getElementById('discard-btn').disabled = true;
+        drawCard();
+      }
+    });
+
+    function resetGame() {
+      initDeck();
+      placedCount = 0;
+      discardUsed = false;
+      document.getElementById('discarded-card').textContent = '';
+      document.getElementById('discard-btn').disabled = false;
+      createGrid();
+      drawCard();
+    }
+
+    document.getElementById('reset').addEventListener('click', resetGame);
+
+    resetGame();
+	
+	if ('serviceWorker' in navigator) {
+	  navigator.serviceWorker.register('service-worker.js')
+      .then(() => console.log('Service Worker registered'))
+      .catch(err => console.error('Service Worker error:', err));
+    }
+
+  </script>
+</body>
+</html>
